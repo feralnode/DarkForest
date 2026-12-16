@@ -1,15 +1,17 @@
 public class alive {
 
     public alive() {
+        DarkForest.typeLine();
         if (DarkForest.alive) {
-            System.out.println("\nYou survived this part of your journey.");
+            DarkForest.success("You survived this part of your journey.");
         } else {
-            System.out.println("\nGame over.");
+            DarkForest.danger("GAME OVER");
         }
 
-        System.out.println("\nFinal health: " + DarkForest.health);
+        DarkForest.section("Run summary");
+        DarkForest.typeLine("Final health: " + DarkForest.color(DarkForest.BRIGHT_GREEN, DarkForest.health + "/100 HP"));
         DarkForest.showInventory();
-        System.out.println("\nRespawn? yes/no");
+        DarkForest.prompt("Respawn? (yes/no)");
 
         String choice = DarkForest.getChoice("yes", "no");
         if (choice.equals("no")) {

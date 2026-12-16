@@ -8,6 +8,26 @@ public class DarkForest {
     static Scanner input = new Scanner(System.in);
     static Random random = new Random();
 
+    // ANSI palette. Set COLORS to false if your terminal does not support ANSI colors.
+    public static final boolean COLORS = true;
+
+    // Typewriter effect: milliseconds between visible characters.
+    // Set to 0 to disable the animation.
+    public static final int TYPEWRITER_DELAY_MS = 18;
+    public static final String RESET = "\u001B[0m";
+    public static final String BOLD = "\u001B[1m";
+    public static final String DIM = "\u001B[2m";
+    public static final String GREEN = "\u001B[32m";
+    public static final String BRIGHT_GREEN = "\u001B[92m";
+    public static final String RED = "\u001B[31m";
+    public static final String BRIGHT_RED = "\u001B[91m";
+    public static final String PURPLE = "\u001B[35m";
+    public static final String BRIGHT_PURPLE = "\u001B[95m";
+    public static final String GOLD = "\u001B[33m";
+    public static final String CYAN = "\u001B[36m";
+    public static final String WHITE = "\u001B[97m";
+    public static final String GRAY = "\u001B[90m";
+
     static int health = 100;
     static List<String> inventory = new ArrayList<>();
 
@@ -20,17 +40,18 @@ public class DarkForest {
         while (playing) {
             resetGame();
             printTitle();
+            showInstructions();
 
-            System.out.println("You wake up in the Dark Forest. You have no memory of how you got here.\n");
-            System.out.println("You see a path in front of you.");
-            System.out.println("Do you want to walk forward or turn back? (forward/back)");
+            story("You wake up in the Dark Forest. You have no memory of how you got here.");
+            story("You see a path in front of you.");
+            prompt("Do you want to walk forward or turn back? (forward/back)");
 
             String choice = getChoice("forward", "back");
 
             if (choice.equals("forward")) {
-                System.out.println("\nYou walk forward... it is very dark and you hear strange noises.");
-                System.out.println("Suddenly, you see a cabin in the distance.");
-                System.out.println("Do you want to go inside or keep walking? (inside/walk)");
+                story("You walk forward... it is very dark and you hear strange noises.");
+                story("Suddenly, you see a cabin in the distance.");
+                prompt("Do you want to go inside or keep walking? (inside/walk)");
 
                 choice = getChoice("inside", "walk");
                 if (choice.equals("inside")) {
@@ -39,19 +60,18 @@ public class DarkForest {
                     forestEncounter();
                 }
             } else {
-                System.out.println("\nYou turn back and find yourself at the entrance of the Dark Forest.");
-                System.out.println("You walk toward the entrance, but the path seems to repeat itself.");
-                System.out.println("Eventually, you realize you've passed the same tree three times.");
-                System.out.println("You turn around. The path you came from is gone.");
-                System.out.println("You are now deeper in the forest than before.\n");
+                story("You turn back and find yourself at the entrance of the Dark Forest.");
+                story("You walk toward the entrance, but the path seems to repeat itself.");
+                story("Eventually, you realize you've passed the same tree three times.");
+                occult("You turn around. The path you came from is gone.");
+                story("You are now deeper in the forest than before.");
                 exploreForest();
             }
 
-            // Keep the existing end-of-run / respawn flow.
             alive al = new alive();
         }
 
-        System.out.println("\nGame over.");
+        typeLine("\n" + color(BOLD + GRAY, "GAME OVER"));
         input.close();
     }
 
@@ -63,8 +83,98 @@ public class DarkForest {
         rubySkullInInventory = false;
     }
 
+    // ---------- Typewriter output ----------
+
+    // Prints text one visible character at a time. ANSI color codes are sent
+    // immediately, so they do not appear as strange characters or add delays.
+    public static void typePrint(String text) {
+        if (TYPEWRITER_DELAY_MS <= 0) {
+            System.out.print(text);
+            System.out.flush();
+            return;
+        }
+
+        for (int i = 0; i < text.length();) {
+            // Pass ANSI escape sequences through instantly.
+            if (text.charAt(i) == '\u001B' && i + 1 < text.length() && text.charAt(i + 1) == '[') {
+                int end = i + 2;
+                while (end < text.length() && text.charAt(end) != 'm') end++;
+                if (end < text.length()) end++;
+                System.out.print(text.substring(i, end));
+                i = end;
+                continue;
+            }
+
+            int codePoint = text.codePointAt(i);
+            System.out.print(Character.toChars(codePoint));
+            System.out.flush();
+            i += Character.charCount(codePoint);
+
+            // Newlines and carriage returns should not create an awkward pause.
+            if (codePoint != '\n' && codePoint != '\r') {
+                try {
+                    Thread.sleep(TYPEWRITER_DELAY_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+        System.out.flush();
+    }
+
+    public static void typeLine(String text) {
+        typePrint(text + System.lineSeparator());
+    }
+
+    public static void typeLine() {
+        System.out.print(System.lineSeparator());
+    }
+
+    // ---------- Terminal styling helpers ----------
+
+    public static String color(String ansi, String text) {
+        return COLORS ? ansi + text + RESET : text;
+    }
+
+    public static void story(String text) {
+        typeLine(color(WHITE, text));
+    }
+
+    public static void info(String text) {
+        typeLine(color(CYAN, text));
+    }
+
+    public static void success(String text) {
+        typeLine(color(BRIGHT_GREEN, text));
+    }
+
+    public static void warning(String text) {
+        typeLine(color(GOLD, text));
+    }
+
+    public static void danger(String text) {
+        typeLine(color(BRIGHT_RED + BOLD, text));
+    }
+
+    public static void occult(String text) {
+        typeLine(color(BRIGHT_PURPLE, text));
+    }
+
+    public static void prompt(String text) {
+        typeLine("\n" + color(BOLD + CYAN, "> " + text));
+        typePrint(color(GOLD, "Your choice: "));
+    }
+
+    public static void section(String title) {
+        String line = "────────────────────────────────────────";
+        typeLine("\n" + color(GREEN, line));
+        typeLine(color(BOLD + BRIGHT_GREEN, "  " + title.toUpperCase()));
+        typeLine(color(GREEN, line));
+    }
+
     private static void printTitle() {
-        System.out.println("""
+        String art = """
 
          .     *       .
     *       .   .   *       .
@@ -81,24 +191,63 @@ public class DarkForest {
           SSSSS    M M M
               S    M   M
           SSSSS    M   M
-        """);
+        """;
+        typeLine(color(BRIGHT_GREEN + BOLD, art));
+        typeLine(color(PURPLE, "                 A TEXT-BASED SURVIVAL RPG"));
     }
 
-    // Handles player input and validates choices.
+    // ---------- Input and player status ----------
+
+    private static void showInstructions() {
+        section("How to play");
+        story("Explore the forest, discover locations and collect useful items.");
+        story("Your health starts at 100 HP. Some choices can hurt or heal you.");
+        story("Your inventory shows the items you have collected.");
+        info("You can type the full option or just its first letter.");
+        info("For example: type 'west' or simply 'w'.");
+        info("Choose carefully. The forest is not always friendly.");
+    }
+
     public static String getChoice(String... options) {
         while (true) {
             String choice = input.nextLine().trim().toLowerCase();
+
+            // Accept a one-letter shortcut only when it matches one option.
+            String matchingOption = null;
             for (String option : options) {
-                if (choice.equals(option)) return choice;
+                if (choice.equals(option)) return option;
+                if (choice.length() == 1 && option.startsWith(choice)) {
+                    if (matchingOption != null) {
+                        matchingOption = null;
+                        break;
+                    }
+                    matchingOption = option;
+                }
             }
-            System.out.println("Invalid choice. Please try again.");
+            if (matchingOption != null) return matchingOption;
+
+            warning("Invalid choice. Try one of: " + String.join(", ", options));
+            typePrint(color(GOLD, "Your choice: "));
         }
     }
 
-    // Inventory helpers.
+    private static String healthColor() {
+        if (health > 60) return BRIGHT_GREEN;
+        if (health > 30) return GOLD;
+        return BRIGHT_RED + BOLD;
+    }
+
+    public static void showStatus() {
+        section("Player status");
+        typeLine("  Health: " + color(healthColor(), health + "/100 HP"));
+        typeLine("  Location: " + color(GREEN, "The Dark Forest"));
+    }
+
+    // ---------- Inventory ----------
+
     public static void addItem(String item) {
         inventory.add(item);
-        System.out.println("\nYou obtained: " + item + "!");
+        success("[+] Item acquired: " + item);
     }
 
     public static boolean hasItem(String item) {
@@ -106,138 +255,143 @@ public class DarkForest {
     }
 
     public static void showInventory() {
-        System.out.println("\n========== INVENTORY ==========");
+        typeLine("\n" + color(GOLD + BOLD, "  INVENTORY"));
+        typeLine(color(GRAY, "  ┌──────────────────────────────────────┐"));
         if (inventory.isEmpty()) {
-            System.out.println("Your inventory is empty.");
+            typeLine(color(GRAY, "  │ ") + color(DIM, "Your inventory is empty.") + color(GRAY, "                 │"));
         } else {
             for (int i = 0; i < inventory.size(); i++) {
-                System.out.println((i + 1) + ". " + inventory.get(i));
+                String item = inventory.get(i);
+                String itemColor = item.equals("The Ruby Skull") ? BRIGHT_PURPLE
+                        : (item.contains("tonic") || item.contains("herbs") ? BRIGHT_GREEN : GOLD);
+                typeLine(color(GRAY, "  │ ") + color(itemColor, (i + 1) + ". " + item));
             }
         }
-        System.out.println("===============================");
+        typeLine(color(GRAY, "  └──────────────────────────────────────┘"));
     }
 
-    // Random loot can be found during exploration.
+    // ---------- Random loot ----------
+
     private static void randomLootEncounter() {
-        // 35% chance of finding something after an exploration step.
         if (random.nextInt(100) >= 35) return;
 
         String[] commonLoot = {"Wild berries", "Old coin", "Healing herbs", "Small flask of water", "Rusty key"};
         String[] rareLoot = {"Silver pendant", "Strange black feather", "Ancient talisman"};
 
         int roll = random.nextInt(100);
-        String found;
-        if (roll < 85) {
-            found = commonLoot[random.nextInt(commonLoot.length)];
-        } else {
-            found = rareLoot[random.nextInt(rareLoot.length)];
-        }
+        String found = roll < 85
+                ? commonLoot[random.nextInt(commonLoot.length)]
+                : rareLoot[random.nextInt(rareLoot.length)];
 
-        System.out.println("\nYou notice something half-buried beneath the leaves...");
+        warning("\nYou notice something half-buried beneath the leaves...");
         addItem(found);
         if (found.equals("Healing herbs")) {
-            System.out.println("The herbs smell sharp and medicinal. They might be useful later.");
+            info("The herbs smell sharp and medicinal. They might be useful later.");
         } else if (found.equals("Rusty key")) {
-            System.out.println("A small key, worn by time. Somewhere, it may still fit a lock.");
+            info("A small key, worn by time. Somewhere, it may still fit a lock.");
         } else if (found.equals("Ancient talisman")) {
-            System.out.println("It feels strangely warm against your skin.");
+            occult("It feels strangely warm against your skin.");
         }
     }
 
-    // This encounter is unavoidable: it happens the first time the player enters the forest exploration loop.
+    // ---------- Occult storyline ----------
+
     private static void occultEncounter() {
         if (skullEncountered) return;
         skullEncountered = true;
 
-        System.out.println("\nThe trees grow unnaturally still.");
-        System.out.println("Even the insects fall silent. A faint red light pulses between the roots of an old tree.");
-        System.out.println("You kneel and uncover a human skull. A deep crimson ruby is embedded in its forehead.");
-        System.out.println("The stone seems to move, although you know it cannot.");
-        System.out.println("\nFor a moment, you hear a voice inside your head:");
-        System.out.println("\"At last. You have found your way back.\"");
-        System.out.println("\nYou try to leave the skull where it is. Your hand closes around it anyway.");
+        section("Something stirs in the forest");
+        occult("The trees grow unnaturally still.");
+        occult("Even the insects fall silent. A faint red light pulses between the roots of an old tree.");
+        story("You kneel and uncover a human skull. A deep crimson ruby is embedded in its forehead.");
+        occult("The stone seems to move, although you know it cannot.");
+        occult("\nFor a moment, you hear a voice inside your head:");
+        typeLine(color(BRIGHT_PURPLE + BOLD, "  \"At last. You have found your way back.\""));
+        story("You try to leave the skull where it is. Your hand closes around it anyway.");
         addItem("The Ruby Skull");
         rubySkullInInventory = true;
-        System.out.println("A cold sensation spreads through your palm. Somewhere far away, a bell rings once.");
-        System.out.println("You get the unsettling feeling that something in the forest has noticed you.");
+        danger("A cold sensation spreads through your palm. Somewhere far away, a bell rings once.");
+        occult("You get the unsettling feeling that something in the forest has noticed you.");
     }
 
-    // Reduces health.
+    // ---------- Health and survival ----------
+
     public static void damage(int amount) {
         health -= amount;
         if (health < 0) health = 0;
-        System.out.println("\nYou lost " + amount + " health.");
-        System.out.println("Current health: " + health);
+        danger("You lost " + amount + " health.");
+        typeLine("Health: " + color(healthColor(), health + "/100 HP"));
         if (health <= 0) die();
     }
 
     public static void heal(int amount) {
-        health += amount;
-        if (health > 100) health = 100;
-        System.out.println("\nYou recover " + amount + " health. Current health: " + health);
+        int oldHealth = health;
+        health = Math.min(100, health + amount);
+        success("You recover " + (health - oldHealth) + " health. Current health: " + health + "/100 HP");
     }
 
     public static void die() {
         health = 0;
         alive = false;
-        System.out.println("\nYou have died.");
+        danger("You have died.");
     }
 
-    // Cabin storyline.
+    // ---------- Story encounters ----------
+
     public static void cabin() {
-        System.out.println("\nYou enter the cabin and find a friendly old man who offers you food and shelter.");
-        System.out.println("You have survived the night.");
-        System.out.println("\nThe next morning, the old man gives you a map of the forest.");
+        section("The cabin");
+        story("You enter the cabin and find a friendly old man who offers you food and shelter.");
+        success("You have survived the night.");
+        story("The next morning, the old man gives you a map of the forest.");
         addItem("Map");
         addItem("Bread");
         exploreForest();
     }
 
-    // Bear encounter storyline.
     public static void forestEncounter() {
-        System.out.println("\nYou keep walking and hear something moving in the bushes.");
-        System.out.println("Do you want to investigate or run away? (investigate/run)");
+        section("Something in the bushes");
+        story("You keep walking and hear something moving in the bushes.");
+        prompt("Do you want to investigate or run away? (investigate/run)");
         String choice = getChoice("investigate", "run");
 
         if (choice.equals("investigate")) {
-            System.out.println("\nYou investigate the bushes. A small bear emerges, startled by your presence.");
-            System.out.println("You back away slowly and survive the encounter.");
-            System.out.println("Do you want to build a fire or rest in the open? (fire/rest)");
+            story("You investigate the bushes. A small bear emerges, startled by your presence.");
+            success("You back away slowly and survive the encounter.");
+            prompt("Do you want to build a fire or rest in the open? (fire/rest)");
             choice = getChoice("fire", "rest");
             if (choice.equals("fire")) {
-                System.out.println("\nYou build a fire and keep warm through the night.");
-                System.out.println("You wake up feeling refreshed.");
+                success("You build a fire and keep warm through the night.");
+                story("You wake up feeling refreshed.");
             } else {
-                System.out.println("\nYou rest in the open. The cold night leaves you weak.");
+                warning("You rest in the open. The cold night leaves you weak.");
                 damage(20);
             }
         } else {
-            System.out.println("\nYou run away, trip over a root and injure yourself.");
+            danger("You run away, trip over a root and injure yourself.");
             damage(30);
         }
 
         if (alive) exploreForest();
     }
 
-    // Main exploration loop.
+    // ---------- Exploration ----------
+
     public static void exploreForest() {
         occultEncounter();
         boolean exploring = true;
 
         while (alive && exploring) {
-            System.out.println("\n================================");
-            System.out.println("          DARK FOREST");
-            System.out.println("================================");
-            System.out.println("Health: " + health);
+            section("The Dark Forest");
+            showStatus();
             showInventory();
-            System.out.println("\nWhich direction do you want to go? (north/south/east/west)");
+            prompt("Which direction do you want to go? (north/south/east/west)");
             String direction = getChoice("north", "south", "east", "west");
             exploreDirection(direction);
 
             if (alive) {
                 randomLootEncounter();
                 if (!alive) break;
-                System.out.println("\nDo you want to continue exploring? (yes/no)");
+                prompt("Do you want to continue exploring? (yes/no)");
                 if (getChoice("yes", "no").equals("no")) exploring = false;
             }
         }
@@ -245,62 +399,70 @@ public class DarkForest {
 
     public static void exploreDirection(String direction) {
         if (direction.equals("north")) {
-            System.out.println("\nYou head north and find a beautiful waterfall.");
-            System.out.println("You dive into the water and discover a locked chest beneath the surface.");
+            section("The waterfall");
+            story("You head north and find a beautiful waterfall.");
+            story("You dive into the water and discover a locked chest beneath the surface.");
             if (!hasItem("Locked Chest")) addItem("Locked Chest");
-            else System.out.println("You have already taken the chest.");
+            else info("You have already taken the chest.");
 
         } else if (direction.equals("south")) {
-            System.out.println("\nYou head south and find a hidden cave.");
-            System.out.println("Ancient drawings cover the walls. One depicts a skull crowned with a red stone.");
+            section("The hidden cave");
+            story("You head south and find a hidden cave.");
+            story("Ancient drawings cover the walls. One depicts a skull crowned with a red stone.");
             if (rubySkullInInventory) {
-                System.out.println("The ruby in your skull begins to glow. The drawing shows the same object.");
+                occult("The ruby in your skull begins to glow. The drawing shows the same object.");
             }
 
         } else if (direction.equals("east")) {
-            System.out.println("\nYou head east and come across a field of wildflowers.");
-            System.out.println("For a moment, the forest seems almost peaceful.");
+            section("The wildflower field");
+            story("You head east and come across a field of wildflowers.");
+            success("For a moment, the forest seems almost peaceful.");
 
         } else if (direction.equals("west")) {
             village();
         }
     }
 
-    // Village hub.
+    // ---------- Village hub ----------
+
     public static void village() {
-        System.out.println("\nYou follow a narrow trail west and reach a small village surrounded by a crooked wooden fence.");
-        System.out.println("Smoke rises from a few chimneys, but nobody seems surprised to see you.");
-        System.out.println("An old sign reads: GREYHAVEN.");
+        section("Greyhaven");
+        story("You follow a narrow trail west and reach a small village surrounded by a crooked wooden fence.");
+        story("Smoke rises from a few chimneys, but nobody seems surprised to see you.");
+        typeLine(color(GOLD + BOLD, "  GREYHAVEN"));
 
         boolean inVillage = true;
         while (alive && inVillage) {
-            System.out.println("\n========== GREYHAVEN ==========");
-            System.out.println("1. Visit the inn (rest)");
-            System.out.println("2. Speak to the villagers");
-            System.out.println("3. Visit the trader");
-            System.out.println("4. Check inventory");
-            System.out.println("5. Leave the village");
-            System.out.println("What do you want to do? (1-5)");
+            typeLine("\n" + color(GREEN, "  ┌──────────────────────────────────────┐"));
+            typeLine(color(GREEN, "  │") + "  " + color(BOLD + WHITE, "VILLAGE MENU") + color(GREEN, "                         │"));
+            typeLine(color(GREEN, "  ├──────────────────────────────────────┤"));
+            typeLine(color(CYAN, "  │  1.") + " Visit the inn " + color(GRAY, "(rest)"));
+            typeLine(color(CYAN, "  │  2.") + " Speak to the villagers");
+            typeLine(color(CYAN, "  │  3.") + " Visit the trader");
+            typeLine(color(CYAN, "  │  4.") + " Check inventory");
+            typeLine(color(CYAN, "  │  5.") + " Leave the village");
+            typeLine(color(GREEN, "  └──────────────────────────────────────┘"));
+            prompt("What do you want to do? (1-5)");
             String choice = getChoice("1", "2", "3", "4", "5");
 
             switch (choice) {
                 case "1" -> {
-                    System.out.println("\nThe innkeeper offers you a room. You wake later, feeling somewhat restored.");
+                    story("The innkeeper offers you a room. You wake later, feeling somewhat restored.");
                     heal(25);
                 }
                 case "2" -> {
-                    System.out.println("\nA woman watches the ruby skull at your side.");
                     if (rubySkullInInventory) {
-                        System.out.println("\"Cover that thing,\" she whispers. \"Greyhaven was built to keep what is in the forest out.\"");
-                        System.out.println("An old man adds: \"If it has started calling to you, the old boundary is broken.\"");
+                        story("A woman watches the ruby skull at your side.");
+                        occult("\"Cover that thing,\" she whispers. \"Greyhaven was built to keep what is in the forest out.\"");
+                        warning("An old man adds: \"If it has started calling to you, the old boundary is broken.\"");
                     } else {
-                        System.out.println("\"Don't follow red lights between the trees,\" she says. \"And never answer a voice that knows your name.\"");
+                        warning("\"Don't follow red lights between the trees,\" she says. \"And never answer a voice that knows your name.\"");
                     }
                 }
                 case "3" -> trader();
                 case "4" -> showInventory();
                 case "5" -> {
-                    System.out.println("\nYou leave Greyhaven and return to the forest.");
+                    story("You leave Greyhaven and return to the forest.");
                     inVillage = false;
                 }
             }
@@ -308,17 +470,19 @@ public class DarkForest {
     }
 
     private static void trader() {
-        System.out.println("\nThe trader lays out a few supplies.");
-        System.out.println("1. Buy a small healing tonic (requires Old coin)");
-        System.out.println("2. Return");
+        section("The trader");
+        story("The trader lays out a few supplies.");
+        info("1. Buy a small healing tonic (requires Old coin)");
+        info("2. Return");
+        prompt("What do you want to do? (1-2)");
         String choice = getChoice("1", "2");
         if (choice.equals("1")) {
             if (hasItem("Old coin")) {
                 inventory.remove("Old coin");
                 addItem("Healing tonic");
-                System.out.println("The trader refuses to meet your eyes as he takes the coin.");
+                warning("The trader refuses to meet your eyes as he takes the coin.");
             } else {
-                System.out.println("\"No coin, no trade,\" the trader says.");
+                warning("\"No coin, no trade,\" the trader says.");
             }
         }
     }
